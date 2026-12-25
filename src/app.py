@@ -20,6 +20,23 @@ def load_model():
 
 modelo = load_model()
 
+
+def align_encoder_dtypes(pipeline, df):
+    df = df.copy()
+    for _, step in getattr(pipeline, "steps", []):
+        if hasattr(step, "transformers_"):
+            for _, trans, cols in step.transformers_:
+                ohe = trans.steps[-1][1] if hasattr(trans, "steps") else trans
+                if hasattr(ohe, "categories_") and not isinstance(cols, (str, slice)):
+                    for col, cats in zip(cols, ohe.categories_):
+                        if col in df.columns:
+                            if cats.dtype == object or cats.dtype.kind in ("U", "S", "T"):
+                                df[col] = df[col].astype(str).astype(object)
+                            elif cats.dtype.kind in ("i", "u", "f"):
+                                df[col] = df[col].astype(cats.dtype)
+    return df
+
+
 # 3. UI Layout: Input Form
 col1, col2, col3 = st.columns(3)
 
@@ -75,8 +92,7 @@ if st.button("🚀 Evaluate Churn Risk & Generate Action Plan", use_container_wi
         'Contract': [contract], 'PaperlessBilling': [paperless_billing], 'PaymentMethod': [payment_method],
         'MonthlyCharges': [monthly_charges]
     }
-    input_df = pd.DataFrame(input_dict)
-    
+    input_df = align_encoder_dtypes(modelo, pd.DataFrame(input_dict))
     proba_fuga = modelo.predict_proba(input_df)[0][1]
     umbral_optimo = 0.48  
     
