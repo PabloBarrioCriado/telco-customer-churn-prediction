@@ -1,30 +1,8 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
 import joblib
 import os
 from transformer import ServiceAggregator
-import sklearn.utils._encode as encode
-import sklearn.preprocessing._encoders as encoders
-
-# =================================================================
-# 🛠️ SAFE PATCH FOR NUMPY DESERIALIZATION
-# =================================================================
-original_check_unknown = encode._check_unknown
-
-def safe_check_unknown(values, known_values, return_mask=False):
-    try:
-        return original_check_unknown(values, known_values, return_mask)
-    except TypeError:
-        valid_mask = np.in1d(values, known_values, assume_unique=True)
-        diff = np.setdiff1d(values, known_values, assume_unique=True)
-        if return_mask:
-            return diff, valid_mask
-        return diff
-
-encode._check_unknown = safe_check_unknown
-encoders._check_unknown = safe_check_unknown
-# =================================================================
 
 # 1. Page Configuration
 st.set_page_config(page_title="Telco Churn Predictor", page_icon="📊", layout="wide")
@@ -36,12 +14,8 @@ st.divider()
 # 2. Model Loading
 @st.cache_resource
 def load_model():
-   
     directorio_actual = os.path.dirname(os.path.abspath(__file__))
-    
-    
     ruta_modelo = os.path.join(directorio_actual, '../models/churn_logistic_regression.joblib')
-    
     return joblib.load(ruta_modelo)
 
 modelo = load_model()
@@ -52,14 +26,13 @@ col1, col2, col3 = st.columns(3)
 with col1:
     st.subheader("👤 Client Profile")
     gender = st.selectbox("Gender", ["Female", "Male"])
-    senior = st.selectbox("Is Senior Citizen? (0 = NO, 1 = YES)", ["0", "1"])
+    senior = st.selectbox("Is Senior Citizen? (0 = NO, 1 = YES)", [0, 1])
     partner = st.selectbox("Has Partner?", ["Yes", "No"])
     dependents = st.selectbox("Has Dependents?", ["Yes", "No"])
     tenure = st.slider("Tenure (Months)", 0, 72, 12)
 
 with col2:
     st.subheader("🌐 Internet Services")
-    
     
     phone_service = st.selectbox("Does the client have Phone Service?", ["Yes", "No"])
     
@@ -70,7 +43,6 @@ with col2:
         
     internet_service = st.selectbox("Internet Service", ["DSL", "Fiber optic", "No"])
     
-    
     if internet_service != "No":
         online_security = st.selectbox("Online Security", ["No", "Yes"])
         online_backup = st.selectbox("Online Backup", ["No", "Yes"])
@@ -79,7 +51,6 @@ with col2:
         streaming_tv = st.selectbox("Streaming TV", ["No", "Yes"])
         streaming_movies = st.selectbox("Streaming Movies", ["No", "Yes"])
     else:
-        
         online_security = online_backup = device_protection = tech_support = \
         streaming_tv = streaming_movies = "No internet service"
         st.info("ℹ️ Internet services are disabled for this profile.")
@@ -125,7 +96,7 @@ if st.button("🚀 Evaluate Churn Risk & Generate Action Plan", use_container_wi
             
         # Rule 2: High Financial Weight (Price Sensitivity)
         if monthly_charges > 80.0:
-            st.warning("💸 **Price Optimization:** High billing ticket detected. Audit data consumption; if they aren't fully using Streaming TV/Movies, offer a optimized down-tier package before they churn to competitors based on price.")
+            st.warning("💸 **Price Optimization:** High billing ticket detected. Audit data consumption; if they aren't fully using Streaming TV/Movies, offer an optimized down-tier package before they churn to competitors based on price.")
             
         # Rule 3: High Risk with no technical relationship tie
         if tech_support == "No" and internet_service != "No":
